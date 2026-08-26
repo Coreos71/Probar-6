@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Lista Interactiva Online</title>
+  <!-- Librería para generar PDF -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <!-- Librería para generar Excel (SheetJS) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <style>
+    :root {
+      --primary: #10b981;
+      --bg: #0f172a;
+      --card: #1e293b;
+      --text: #f8fafc;
+      --border: #334155;
+    }
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      margin: 0;
+      padding: 20px;
+      display: flex;
+      justify-content: center;
+    }
+    .app {
+      background: var(--card);
+      width: 100%;
+      max-width: 420px;
+      border-radius: 16px;
+      padding: 20px;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+      border: 1px solid var(--border);
+    }
+    .header {
+      text-align: center;
+      border-bottom: 2px dashed var(--border);
+      padding-bottom: 12px;
+      margin-bottom: 16px;
+    }
+    h1 { margin: 0; font-size: 1.8rem; letter-spacing: 3px; color: #38bdf8; }
+    h2 { margin: 0; font-size: 0.9rem; color: #94a3b8; font-weight: 400; }
+    
+    .search-box {
+      margin-bottom: 15px;
+    }
+    .search-box input {
+      border-color: #38bdf8;
+      background: #1e293b;
+    }
+
+    .lista {
+      list-style: none;
+      padding: 0;
+      margin: 0 0 20px 0;
+      max-height: 250px;
+      overflow-y: auto;
+    }
+    .item {
+      background: #0f172a;
+      border: 1px solid var(--border);
+      padding: 10px 12px;
+      border-radius: 8px;
+      margin-bottom: 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .item.completado .item-nombre {
+      text-decoration: line-through;
+      opacity: 0.5;
+    }
+    .item-info { 
+      display: flex; 
+      flex-direction: column; 
+      cursor: pointer;
+      flex-grow: 1;
+    }
+    .item-nombre { font-weight: 600; font-size: 1rem; }
+    .item-suma { font-size: 0.8rem; color: #38bdf8; }
+    
+    .actions {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .btn-counter {
+      border: none;
+      font-weight: bold;
+      border-radius: 6px;
+      padding: 6px 10px;
+      cursor: pointer;
+      font-size: 0.85rem;
+      transition: transform 0.1s, background 0.2s;
+    }
+    .btn-counter:active { transform: scale(0.9); }
+    
+    .btn-add-unit { background: #38bdf8; color: #000; }
+    .btn-add-unit:hover { background: #7dd3fc; }
+
+    .btn-sub-unit { background: #f59e0b; color: #000; }
+    .btn-sub-unit:hover { background: #fbbf24; }
+
+    .btn-del {
+      background: transparent;
+      border: none;
+      color: #ef4444;
+      font-weight: bold;
+      cursor: pointer;
+      font-size: 1.1rem;
+      padding: 4px 6px;
+      margin-left: 4px;
+    }
+
+    .form-group { margin-bottom: 12px; }
+    label { display: block; font-size: 0.75rem; font-weight: 700; color: #94a3b8; margin-bottom: 4px; }
+    input {
+      width: 100%;
+      padding: 10px;
+      background: #0f172a;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: #fff;
+      box-sizing: border-box;
+      outline: none;
+    }
+    input:focus { border-color: var(--primary); }
+    
+    .btn-add {
+      width: 100%;
+      padding: 12px;
+      background: var(--primary);
+      border: none;
+      border-radius: 8px;
+      color: #000;
+      font-weight: 800;
+      cursor: pointer;
+      font-size: 1rem;
+      transition: transform 0.1s;
+      margin-bottom: 10px;
+    }
+
+    .export-buttons {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    
+    .btn-export {
+      flex: 1;
+      padding: 10px;
+      border: none;
+      border-radius: 8px;
+      color: #fff;
+      font-weight: 700;
+      cursor: pointer;
+      font-size: 0.85rem;
+      transition: opacity 0.2s;
+    }
+    .btn-pdf { background: #8b5cf6; }
+    .btn-pdf:hover { background: #7c3aed; }
+    
+    .btn-excel { background: #059669; }
+    .btn-excel:hover { background: #047857; }
+
+    .btn-add:active, .btn-export:active { transform: scale(0.98); }
+    
+    .total-box {
+      margin-top: 15px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      font-weight: bold;
+    }
+  </style>
+</head>
+<body>
+
+<div class="app">
+  <div class="header">
+    <h1>LISTA</h1>
+    <h2>PRODUCTOS</h2>
+  </div>
+
+  <!-- Buscador -->
+  <div class="form-group search-box">
+    <label>🔍 BUSCAR PRODUCTO</label>
+    <input type="text" id="buscar" placeholder="Escribe para filtrar..." oninput="guardarYRenderizar()" autocomplete="off">
+  </div>
+
+  <ul class="lista" id="lista"></ul>
+
+  <div class="form-group">
+    <label>NOMBRE DEL PRODUCTO</label>
+    <input type="text" id="nombre" placeholder="Ej. Leche" autocomplete="off">
+  </div>
+
+  <div class="form-group">
+    <label>SUMAR / CANTIDAD INICIAL</label>
+    <input type="text" id="suma" placeholder="Ej. 1 + 1 (o déjalo en blanco)" autocomplete="off">
+  </div>
+
+  <button class="btn-add" onclick="agregar()">+ AÑADIR A LA LISTA</button>
+  
+  <div class="export-buttons">
+    <button class="btn-export btn-pdf" onclick="exportarPDF()">📄 PDF</button>
+    <button class="btn-export btn-excel" onclick="exportarExcel()">📊 EXCEL</button>
+  </div>
+
+  <div class="total-box">
+    <span>TOTAL ACUMULADO:</span>
+    <span id="granTotal" style="color: var(--primary);">0</span>
+  </div>
+</div>
+
+<script>
+  let items = JSON.parse(localStorage.getItem('app_lista_items')) || [];
+
+  function calcularExpresion(str) {
+    if (!str) return 0;
+    return str.split('+')
+      .map(v => parseFloat(v.trim().replace(',', '.')) || 0)
+      .reduce((a, b) => a + b, 0);
+  }
+
+  function guardarYRenderizar() {
+    localStorage.setItem('app_lista_items', JSON.stringify(items));
+    const listaEl = document.getElementById('lista');
+    const busqueda = document.getElementById('buscar').value.toLowerCase().trim();
+    
+    listaEl.innerHTML = '';
+    let totalGeneral = 0;
+
+    items.forEach((item, i) => {
+      totalGeneral += item.total;
+
+      if (item.nombre.toLowerCase().includes(busqueda)) {
+        const li = document.createElement('li');
+        li.className = `item ${item.hecho ? 'completado' : ''}`;
+        
+        li.innerHTML = `
+          <div class="item-info" onclick="alternarEstado(${i})">
+            <span class="item-nombre">${i + 1}. ${item.nombre}</span>
+            <span class="item-suma">Cantidad/Suma: ${item.total}</span>
+          </div>
+          <div class="actions">
+            <button class="btn-counter btn-sub-unit" onclick="decrementar(${i})">-1</button>
+            <button class="btn-counter btn-add-unit" onclick="incrementar(${i})">+1</button>
+            <button class="btn-del" onclick="eliminar(${i})">✕</button>
+          </div>
+        `;
+        listaEl.appendChild(li);
+      }
+    });
+
+    document.getElementById('granTotal').textContent = totalGeneral;
+  }
+
+  function agregar() {
+    const nombreInput = document.getElementById('nombre');
+    const sumaInput = document.getElementById('suma');
+    
+    const nombre = nombreInput.value.trim();
+    if (!nombre) return;
+
+    const yaExiste = items.some(item => item.nombre.toLowerCase() === nombre.toLowerCase());
+    
+    if (yaExiste) {
+      alert(`El producto "${nombre}" ya está en la lista.`);
+      return;
+    }
+
+    let valorInicial = calcularExpresion(sumaInput.value);
+    if (!sumaInput.value.trim()) valorInicial = 1;
+
+    items.push({ nombre, total: valorInicial, hecho: false });
+    
+    nombreInput.value = '';
+    sumaInput.value = '';
+    document.getElementById('buscar').value = '';
+    nombreInput.focus();
+    
+    guardarYRenderizar();
+  }
+
+  function incrementar(index) {
+    items[index].total += 1;
+    guardarYRenderizar();
+  }
+
+  function decrementar(index) {
+    if (items[index].total > 0) {
+      items[index].total -= 1;
+      guardarYRenderizar();
+    }
+  }
+
+  function alternarEstado(index) {
+    items[index].hecho = !items[index].hecho;
+    guardarYRenderizar();
+  }
+
+  function eliminar(index) {
+    items.splice(index, 1);
+    guardarYRenderizar();
+  }
+
+  function obtenerItemsOrdenados() {
+    return [...items].sort((a, b) => a.nombre.localeCompare(b.nombre, 'es', { sensitivity: 'accent' }));
+  }
+
+  function exportarPDF() {
+    if (items.length === 0) {
+      alert('La lista está vacía.');
+      return;
+    }
+
+    const itemsOrdenados = obtenerItemsOrdenados();
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF();
+    
+    let y = 20;
+
+    doc.setFontSize(18);
+    doc.setFont("helvetica", "bold");
+    doc.text("LISTA DE PRODUCTOS (ORDEN ALFABÉTICO)", 20, y);
+    
+    y += 10;
+    doc.setFontSize(10);
+    doc.setFont("helvetica", "normal");
+    doc.text(`Fecha: ${new Date().toLocaleDateString()}`, 20, y);
+    
+    y += 10;
+    doc.setLineWidth(0.5);
+    doc.line(20, y, 190, y);
+    
+    y += 10;
+
+    let totalGeneral = 0;
+    doc.setFontSize(12);
+
+    itemsOrdenados.forEach((item, i) => {
+      totalGeneral += item.total;
+      const estado = item.hecho ? "[Completado]" : "[Pendiente]";
+      const linea = `${i + 1}. ${item.nombre} ------ Cantidad/Suma: ${item.total} ${estado}`;
+      
+      doc.text(linea, 20, y);
+      y += 8;
+
+      if (y > 270) {
+        doc.addPage();
+        y = 20;
+      }
+    });
+
+    y += 5;
+    doc.line(20, y, 190, y);
+    y += 10;
+    doc.setFont("helvetica", "bold");
+    doc.text(`TOTAL ACUMULADO: ${totalGeneral}`, 20, y);
+
+    doc.save("lista_productos_ordenada.pdf");
+  }
+
+  function exportarExcel() {
+    if (items.length === 0) {
+      alert('La lista está vacía.');
+      return;
+    }
+
+    const itemsOrdenados = obtenerItemsOrdenados();
+
+    const datosExcel = itemsOrdenados.map((item, index) => ({
+      "Nº": index + 1,
+      "Producto": item.nombre,
+      "Cantidad / Suma": item.total,
+      "Estado": item.hecho ? "Completado" : "Pendiente"
+    }));
+
+    const totalGeneral = items.reduce((acc, item) => acc + item.total, 0);
+
+    datosExcel.push({});
+    datosExcel.push({
+      "Nº": "TOTAL ACUMULADO",
+      "Producto": "",
+      "Cantidad / Suma": totalGeneral,
+      "Estado": ""
+    });
+
+    const worksheet = XLSX.utils.json_to_sheet(datosExcel);
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, worksheet, "Lista Alfabética");
+
+    XLSX.writeFile(workbook, "lista_productos_ordenada.xlsx");
+  }
+
+  guardarYRenderizar();
+</script>
+
+</body>
+</html>
